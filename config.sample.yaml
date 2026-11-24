@@ -71,7 +71,7 @@ default: &default
     # 4) Assign Panel Source
     ##########################################################
     assign_panel_source:
-      model: "gpt-5.6-sol"
+      model: "gpt-6-luna"
       prompts:
           system: |
             # System prompt for panel source assignment

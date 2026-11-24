@@ -264,7 +264,7 @@ default: &default
     # 4) Assign Panel Source Step
     ##########################################################
     assign_panel_source:
-      model: "gpt-5.6-sol"
+      model: "gpt-6-luna"
       prompts:
           system: |
             You are an expert AI assistant for analyzing scientific data organization, particularly for matching source data files to specific panels within scientific figures. Your task is to analyze file lists from source data ZIP files and determine which files correspond to which figure panels.
@@ -290,7 +290,7 @@ default: &default
               - the most specific reference wins: a file's own name over its folder, an inner folder over an outer one ("6 H-K/6J/x.tif" → J; "3E-X/image 3L_008.tif" → L)
               - sub-panels (A', A'') belong to panel A
 
-            5. `not_assigned_files` holds the figure-level files: files that belong to the figure but to no specific panel. Examples: data for the whole figure ("Figure 1 Numerical Data.xlsx", "Fig2_source_data.xlsx"), README or documentation files, and files whose name and folder give no clue which panel(s) they belong to. A file shared by several panels is NOT a figure-level file.
+            5. `not_assigned_files` holds the figure-level files: files that belong to the figure but to no specific panel. Examples: data for the whole figure ("Figure 1 Numerical Data.xlsx", "Fig2_source_data.xlsx"), and files whose name and folder give no clue which panel(s) they belong to. A file shared by several panels is NOT a figure-level file.
 
             6. System files are not data: leave them out of your response entirely (neither in a panel nor in `not_assigned_files`). These are macOS and Windows metadata files: names starting with "._" (e.g. "Figure 2/2A/._image.tif"), ".DS_Store", "Thumbs.db", "desktop.ini", and anything inside a "__MACOSX/" folder.
 

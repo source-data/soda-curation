@@ -310,7 +310,7 @@ default:
           ...
 
     assign_panel_source:
-      model: "gpt-5.6-sol"
+      model: "gpt-6-luna"
       prompts:
         system: |
           ...
@@ -380,9 +380,8 @@ The soda-curation pipeline processes scientific manuscripts through the followin
 - **Purpose**: Match source data files to specific figure panels
 - **Process**:
   - Analyzes file names and patterns in source data files
-  - Maps each source data file to its corresponding panel(s)
+  - Maps each source data file to its corresponding panel(s) or the figure itself
   - Uses panel indicators in filenames, data types, and logical groupings
-  - Identifies files that cannot be confidently assigned to specific panels
   - Handles cases where files belong to multiple panels
 
 ### 6. Object Detection & Panel Matching
@@ -987,6 +986,16 @@ This project is licensed under the MIT License. See the [LICENSE](LICENSE) file 
 For any questions or issues, please open an issue on the GitHub repository. We appreciate your interest and contributions to the soda-curation project!
 
 ## Changelog
+
+### 3.9.2 (2026-11-24)
+- **Source-data prompt**: allow `assign_panel_source` to map "README or documentation files" to panels.
+- **Source-data model**: `assign_panel_source` uses `gpt-6-luna` (was `gpt-5.6-sol`). Same benchmark accuracy at about 1/35 the cost.
+- **CI**: the workflow uses `docker compose` instead of the standalone `docker-compose`.
+
+### 3.9.1 (2026-11-17)
+- **Multi-panel source data**: `assign_panel_source` prompt rewritten to allow assigning a file to one or more panels or the figure itself, and to not assign system files (`._*`, `.DS_Store`, `__MACOSX/`).
+- **Panel prompt**: `extract_panel_sequence` handles labels that exist only in the markup (`<ol type="a">` list items) or are implied by one paragraph per panel.
+- **Benchmark**: source-data ground truth updated for multi-panel files in 13 manuscripts and scored per (panel, file) pair (`panel_source_gt.py`).
 
 ### 3.9.0 (2026-10-29)
 - **Repair step removed**: `repair_empty_panel_markers` deleted every panel with an empty caption and relabelled the rest, which dropped real panels of grouped labels ("(C, D)") and shifted captions onto the wrong images (e.g. EMBOR-2026-64272-T). On the caption benchmark it hurt 11 figure runs and helped none.

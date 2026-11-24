@@ -26,7 +26,7 @@ enabled_tests:
 providers:
   openai:
     models:
-      - name: "gpt-6-luna"  # config.dev.yaml caption steps
+      - name: "gpt-6-luna"  # config.dev.yaml caption steps, assign_panel_source
         temperatures: [1.0]
         top_p: [1.0]
       - name: "gpt-5.6-sol"  # config.dev.yaml non-caption steps
