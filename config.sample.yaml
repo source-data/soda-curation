@@ -114,7 +114,7 @@ default: &default
             # $journal_title
             # $journal_key
             # $guidelines
-            # The manuscript XML (plus manifest.xml for MECA packages) and merged PDF are attached after this prompt.
+            # The manuscript XML (plus manifest.xml for MECA packages), the merged PDF and any Appendix files (each with a label) are attached after this prompt.
 
     ##########################################################
     # 7) Object Detection (non-AI)

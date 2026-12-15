@@ -25,7 +25,7 @@ packages = [{include = "soda_curation", from = "src"}]
 
 [tool.poetry.dependencies]
 python = ">=3.12,<3.14"
-mmqc-utils = "^0.3.3"
+mmqc-utils = "^0.3.6"
 openai = "^3.29.0"
 pyyaml = "^6.0.2"
 python-docx = "^0.8.11"

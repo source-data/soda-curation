@@ -405,6 +405,8 @@ The soda-curation pipeline processes scientific manuscripts through the followin
 - **Process**:
   - Reads the journal from the XML `<journal-title>` (already parsed in step 1). If that title does not match, falls back to the manuscript id prefix (`EMBOR`, `EMBOJ`, `EMM`, `MSB`, `LSA`)
   - Sends the extracted manuscript XML and the merged PDF from the archive `pdf` folder. For MECA packages (before acceptance) it sends `article.xml`, `manifest.xml` and the merged PDF named in the manifest
+  - Sends each appendix file listed on `appendix` after the merged PDF
+  - Shrinks the PDFs with Ghostscript when together they exceed the provider's file size limit
   - Fetches the `aip_guidelines` prompt from Langfuse (`production`), which holds the rules for every journal
   - Stores the Markdown report on `acceptance_guidelines.report` in the main JSON
 - **Failure**: Recoverable. The rest of the pipeline still runs
@@ -441,9 +443,13 @@ The manuscript itself is not a template variable. After the prompt, the step att
 
 Manuscripts checked before acceptance arrive as MECA packages. For those, the step attaches `article.xml`, then `manifest.xml` (the list of submitted files with their types and titles), then the merged PDF named by the manifest `merged_pdf` item.
 
+Each file on the structure's `appendix` list follows the merged PDF, preceded by a label with its file name. A PDF appendix is attached as a file. Other formats (docx, rtf, odt, tex) are converted to HTML with `mmqc_utils.document_to_html` and sent as text. A missing or unconvertible appendix is skipped with a warning.
+
+The PDFs in one request have a combined size budget (`MAX_PDF_BYTES` in `check_acceptance.py`): 48 MB for OpenAI, whose file inputs are capped at 50 MB per request, and 22 MB for Anthropic, whose 32 MB request cap includes the base64 encoding. Over budget, each PDF is shrunk with `mmqc_utils.compress_to_bounded_pdf` to a share of the budget proportional to its size. That function rewrites the PDF with Ghostscript (`gs`, installed in the Docker image), first with `-dPDFSETTINGS=/printer` (images at 300 dpi), then `/ebook` (150 dpi), then `/screen` (72 dpi). Text stays vector. The step passes `verify=True`, so a rewrite is used only if it renders like the original (PDFium at 40 dpi, page by page): newer Ghostscript versions can silently drop figure content from non-conforming PDFs. A PDF Ghostscript cannot rewrite, or whose rewrites all fail the check, is kept as it is. If the PDFs still do not fit, appendix PDFs are dropped. If the merged PDF alone does not fit, the step fails.
+
 An unmatched journal still gets a report. The prompt then names the XML journal title, or `Unknown journal`.
 
-The Markdown report is stored on the main pipeline JSON as `acceptance_guidelines.report`. That object also records `journal_key`, `journal_title`, `matched_from` (`journal_title`, `manuscript_id`, or `unmatched`), `prompt_name`, `prompt_label`, `prompt_version`, `source_xml`, `source_manifest` (`manifest.xml` for MECA packages, otherwise `null`), and `source_pdf`. `prompt_version` is the version number Langfuse returns for the production prompt used in that run.
+The Markdown report is stored on the main pipeline JSON as `acceptance_guidelines.report`. That object also records `journal_key`, `journal_title`, `matched_from` (`journal_title`, `manuscript_id`, or `unmatched`), `prompt_name`, `prompt_label`, `prompt_version`, `source_xml`, `source_manifest` (`manifest.xml` for MECA packages, otherwise `null`), `source_pdf`, `source_appendix` (the appendix paths actually sent, relative to the extracted manuscript), and `pdf_shrunk` (`true` if the PDFs sent are smaller than the originals). `prompt_version` is the version number Langfuse returns for the production prompt used in that run.
 
 Throughout these steps, the pipeline leverages AI capabilities to enhance the accuracy of caption extraction and panel matching. The process is configurable through the `config.yaml` file, allowing for adjustments in AI models, detection parameters, and debug options.
 
@@ -516,6 +522,8 @@ After extraction, each figure caption is checked against the manuscript text (`v
     "source_xml": "string",
     "source_manifest": "manifest.xml | null",
     "source_pdf": "string",
+    "source_appendix": ["string"],
+    "pdf_shrunk": "boolean",
     "report": "string"
   },
   "ai_provider": "string",

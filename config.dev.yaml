@@ -386,9 +386,11 @@ default: &default
             Acceptance guidelines:
             $guidelines
 
-            The manuscript follows this message: first the XML, then the merged PDF.
+            The manuscript follows this message: first the XML, then the merged PDF, then any Appendix files (each preceded by a label naming the file).
             For manuscripts not yet accepted, the XML is article.xml and the MECA manifest.xml follows it; the manifest lists every file in the submission package with its type and title.
             Use the PDF for figures, layout, and page content. Use the XML for structure and metadata, and the manifest, when present, for which files were submitted.
+            Use the Appendix for Appendix figures and tables and supplementary methods; it is part of the submission. An Appendix that is not attached may still have been submitted, so check the manifest before reporting it missing.
+            Large PDFs may be sent with downsampled images. Do not report figure resolution or image quality problems from the attached PDFs alone.
 
     ##########################################################
     # 7) Object Detection Step (non-AI)

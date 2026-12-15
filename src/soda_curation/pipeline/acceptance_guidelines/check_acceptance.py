@@ -7,10 +7,12 @@ import logging
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import anthropic
 import openai
+from mmqc_utils import compress_to_bounded_pdf, document_to_html
+from mmqc_utils.exceptions import MMQCUtilsError
 
 from ..anthropic_utils import call_anthropic, validate_anthropic_model
 from ..cost_tracking import update_token_usage
@@ -29,6 +31,9 @@ logger = logging.getLogger(__name__)
 STEP_NAME = "check_acceptance_guidelines"
 # call_anthropic streams large requests; a longer report raises instead of truncating.
 ANTHROPIC_MAX_OUTPUT_TOKENS = 64000
+# Combined size of all PDFs in one request, in raw bytes. OpenAI caps file inputs at
+# 50 MB per request; Anthropic caps the whole request at 32 MB, base64 included.
+MAX_PDF_BYTES = {"openai": 48 * 1024 * 1024, "anthropic": 22 * 1024 * 1024}
 
 
 @dataclass(frozen=True)
@@ -143,15 +148,64 @@ def resolve_merged_pdf(extract_dir: Path, zip_structure: ZipStructure) -> Path:
     )
 
 
-def _pdf_file_part(pdf_path: Path) -> dict:
-    encoded = base64.b64encode(pdf_path.read_bytes()).decode("ascii")
+def _pdf_file_part(filename: str, data: bytes) -> dict:
+    encoded = base64.b64encode(data).decode("ascii")
     return {
         "type": "file",
         "file": {
-            "filename": pdf_path.name,
+            "filename": filename,
             "file_data": f"data:application/pdf;base64,{encoded}",
         },
     }
+
+
+def _fit_pdfs(pdfs: List[Path], budget: int) -> Optional[List[bytes]]:
+    """Return the PDFs' bytes with a total of at most ``budget``, or ``None``.
+
+    PDFs that fit together are returned unchanged. Otherwise each PDF is shrunk with
+    ``mmqc_utils.compress_to_bounded_pdf`` to a share of the budget proportional to
+    its size, using only rewrites that render like the original (``verify``). A PDF
+    that Ghostscript cannot rewrite is kept as it is.
+    """
+    originals = [path.read_bytes() for path in pdfs]
+    total = sum(len(data) for data in originals)
+    if total <= budget:
+        return originals
+    fitted = []
+    for path, data in zip(pdfs, originals):
+        try:
+            share = budget * len(data) // total
+            fitted.append(compress_to_bounded_pdf(data, share, verify=True))
+        except MMQCUtilsError as exc:
+            logger.warning("Could not shrink %s: %s", path.name, exc)
+            fitted.append(data)
+    if sum(len(data) for data in fitted) <= budget:
+        return fitted
+    return None
+
+
+def _appendix_files(
+    extract_dir: Path, zip_structure: ZipStructure
+) -> List[Tuple[str, Path, Optional[str]]]:
+    """Return ``(relative path, path, html)`` for each usable appendix file.
+
+    ``html`` is ``None`` for a PDF, which is sent as a file. Other formats are
+    converted to HTML. Missing or unconvertible files are skipped with a warning.
+    """
+    files = []
+    for rel in zip_structure.appendix or []:
+        path = Path(extract_dir) / rel
+        if not path.is_file():
+            logger.warning("Appendix file not found, not sent: %s", path)
+            continue
+        if path.suffix.lower() == ".pdf":
+            files.append((rel, path, None))
+            continue
+        try:
+            files.append((rel, path, document_to_html(path)))
+        except MMQCUtilsError as exc:
+            logger.warning("Appendix file not converted, not sent: %s: %s", rel, exc)
+    return files
 
 
 def _complete(provider: str, model: str, messages: list) -> object:
@@ -192,6 +246,12 @@ def check_acceptance_guidelines(
     The manuscript input is the extracted XML plus the merged PDF. Accepted (legacy
     eJP) packages give ``<id>.xml`` and ``pdf/<id>.pdf``; pre-acceptance (MECA)
     packages give ``article.xml``, ``manifest.xml`` and the manifest's merged PDF.
+    Files on ``zip_structure.appendix`` follow the merged PDF: a PDF as a file, other
+    formats as HTML text, each with a label. When the PDFs together exceed the
+    provider's ``MAX_PDF_BYTES``, they are shrunk with Ghostscript
+    (``mmqc_utils.compress_to_bounded_pdf``); if that is not
+    enough, appendix PDFs are dropped; if the merged PDF alone still does not fit,
+    the step fails.
     Stores the Markdown report on ``zip_structure.acceptance_guidelines``
     so it is part of the main pipeline JSON.
     The guidelines are the Langfuse ``aip_guidelines`` prompt, ``production`` label.
@@ -243,7 +303,40 @@ def check_acceptance_guidelines(
                 "text": f"MECA manifest ({manifest_path.name}):\n{manifest_text}",
             }
         )
-    messages[1]["content"].append(_pdf_file_part(pdf_path))
+    appendix = _appendix_files(extract_dir, zip_structure)
+    appendix_pdfs = [entry for entry in appendix if entry[2] is None]
+    budget = MAX_PDF_BYTES.get(resolved["provider"], MAX_PDF_BYTES["openai"])
+    pdfs = [pdf_path] + [path for _, path, _ in appendix_pdfs]
+    fitted = _fit_pdfs(pdfs, budget)
+    if fitted is None and appendix_pdfs:
+        logger.warning(
+            "Appendix PDFs dropped: PDFs exceed the %d-byte limit after shrinking",
+            budget,
+        )
+        appendix = [entry for entry in appendix if entry[2] is not None]
+        pdfs = [pdf_path]
+        fitted = _fit_pdfs(pdfs, budget)
+    if fitted is None:
+        raise ValueError(
+            f"Merged PDF {pdf_path.name} ({pdf_path.stat().st_size} bytes) is over "
+            f"the {budget}-byte size limit for {resolved['provider']}, "
+            "even after shrinking"
+        )
+    original_bytes = sum(path.stat().st_size for path in pdfs)
+    sent_bytes = sum(len(data) for data in fitted)
+    pdf_shrunk = sent_bytes < original_bytes
+    logger.info(
+        "Acceptance guidelines PDFs: %d bytes, %d sent", original_bytes, sent_bytes
+    )
+    content = messages[1]["content"]
+    content.append(_pdf_file_part(pdf_path.name, fitted[0]))
+    sent_by_src = dict(zip(pdfs[1:], fitted[1:]))
+    for _, path, html in appendix:
+        if html is None:
+            content.append({"type": "text", "text": f"Appendix file ({path.name}):"})
+            content.append(_pdf_file_part(path.name, sent_by_src[path]))
+        else:
+            content.append({"type": "text", "text": f"Appendix ({path.name}):\n{html}"})
     response = _complete(resolved["provider"], resolved["model"], messages)
     update_token_usage(
         zip_structure.cost.check_acceptance_guidelines, response, resolved["model"]
@@ -268,6 +361,8 @@ def check_acceptance_guidelines(
         "source_xml": xml_path.name,
         "source_manifest": manifest_path.name if manifest_path else None,
         "source_pdf": str(pdf_path.relative_to(extract_dir)),
+        "source_appendix": [rel for rel, _, _ in appendix],
+        "pdf_shrunk": pdf_shrunk,
         "report": report,
     }
     logger.info(

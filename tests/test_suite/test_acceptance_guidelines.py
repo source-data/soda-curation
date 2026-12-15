@@ -324,3 +324,236 @@ def test_get_production_prompt_reads_production_label(monkeypatch):
         assert again is fetched
     finally:
         reset_client()
+
+
+# --- Appendix input and PDF size budget ---------------------------------------
+
+MODULE = "src.soda_curation.pipeline.acceptance_guidelines.check_acceptance"
+
+
+def _run_step(structure, extract_dir, **extra_patches):
+    """Run the step with the LLM and Langfuse patched; return (complete, result)."""
+    response = MagicMock()
+    response.choices[0].message.content = "# Report"
+    response.usage.prompt_tokens = 1
+    response.usage.completion_tokens = 1
+    response.usage.total_tokens = 2
+    patches = [
+        patch(f"{MODULE}._complete", return_value=response),
+        patch(
+            f"{MODULE}.get_production_prompt",
+            side_effect=lambda name: _prompt(name, "rules", "1"),
+        ),
+    ] + [patch(f"{MODULE}.{name}", **kwargs) for name, kwargs in extra_patches.items()]
+    mocks = [p.start() for p in patches]
+    try:
+        result = check_acceptance_guidelines(
+            config={"pipeline": _pipeline_config()},
+            prompt_handler=PromptHandler(_pipeline_config()),
+            zip_structure=structure,
+            extract_dir=extract_dir,
+        )
+    finally:
+        for p in patches:
+            p.stop()
+    return mocks[0], result
+
+
+def _legacy_package(tmp_path, appendix, merged_bytes=b"%PDF-1.4 merged"):
+    manuscript_id = "EMBOJ-2026-124389"
+    (tmp_path / f"{manuscript_id}.xml").write_text("<article/>", encoding="utf-8")
+    (tmp_path / "pdf").mkdir()
+    (tmp_path / "pdf" / f"{manuscript_id}.pdf").write_bytes(merged_bytes)
+    return ZipStructure(
+        manuscript_id=manuscript_id,
+        journal_title="The EMBO Journal",
+        appendix=appendix,
+        cost=ProcessingCost(),
+    )
+
+
+def _decoded(part):
+    import base64
+
+    return base64.b64decode(part["file"]["file_data"].split(",", 1)[1])
+
+
+def test_legacy_pdf_appendix_is_sent_after_the_merged_pdf(tmp_path):
+    structure = _legacy_package(tmp_path, ["suppl_data/Appendix.pdf"])
+    (tmp_path / "suppl_data").mkdir()
+    (tmp_path / "suppl_data" / "Appendix.pdf").write_bytes(b"%PDF-1.4 appendix")
+
+    complete, result = _run_step(structure, tmp_path)
+
+    content = complete.call_args.args[2][1]["content"]
+    assert len(content) == 5
+    assert content[2]["file"]["filename"] == "EMBOJ-2026-124389.pdf"
+    assert content[3] == {"type": "text", "text": "Appendix file (Appendix.pdf):"}
+    assert content[4]["type"] == "file"
+    assert content[4]["file"]["filename"] == "Appendix.pdf"
+    assert _decoded(content[4]) == b"%PDF-1.4 appendix"
+    assert result.acceptance_guidelines["source_appendix"] == [
+        "suppl_data/Appendix.pdf"
+    ]
+    assert result.acceptance_guidelines["pdf_shrunk"] is False
+
+
+def test_meca_docx_appendix_is_sent_as_html_text(tmp_path):
+    (tmp_path / "article.xml").write_text("<article>meca</article>", encoding="utf-8")
+    (tmp_path / "manifest.xml").write_text("<manifest/>", encoding="utf-8")
+    (tmp_path / "167196_1_merged.pdf").write_bytes(b"%PDF-1.4 merged")
+    (tmp_path / "Appendix.docx").write_bytes(b"docx bytes")
+    structure = ZipStructure(
+        manuscript_id="EMBOJ-2026-124389",
+        journal_title="The EMBO Journal",
+        xml="article.xml",
+        pdf="167196_1_merged.pdf",
+        appendix=["Appendix.docx"],
+        cost=ProcessingCost(),
+    )
+
+    complete, result = _run_step(
+        structure,
+        tmp_path,
+        document_to_html={"return_value": "<p>Appendix Figure S1</p>"},
+    )
+
+    content = complete.call_args.args[2][1]["content"]
+    assert len(content) == 5
+    assert content[3]["file"]["filename"] == "167196_1_merged.pdf"
+    assert content[4] == {
+        "type": "text",
+        "text": "Appendix (Appendix.docx):\n<p>Appendix Figure S1</p>",
+    }
+    assert result.acceptance_guidelines["source_appendix"] == ["Appendix.docx"]
+
+
+@pytest.mark.parametrize("name", ["suppl_data/missing.pdf", "suppl_data/broken.rtf"])
+def test_unusable_appendix_is_skipped(tmp_path, name):
+    from mmqc_utils.exceptions import DocumentConversionError
+
+    structure = _legacy_package(tmp_path, [name])
+    (tmp_path / "suppl_data").mkdir()
+    (tmp_path / "suppl_data" / "broken.rtf").write_bytes(b"{\\rtf broken")
+
+    complete, result = _run_step(
+        structure,
+        tmp_path,
+        document_to_html={"side_effect": DocumentConversionError("bad")},
+    )
+
+    assert len(complete.call_args.args[2][1]["content"]) == 3
+    assert result.acceptance_guidelines["source_appendix"] == []
+    assert result.acceptance_guidelines["report"] == "# Report"
+
+
+def _pdf_bytes(size):
+    return b"%PDF" + b"x" * (size - 4)
+
+
+def _fake_compress(size):
+    """Fake ``compress_to_bounded_pdf``: unchanged if it fits, else ``size`` bytes."""
+
+    def compress(data, max_bytes, **kwargs):
+        return data if len(data) <= max_bytes else _pdf_bytes(size)
+
+    return compress
+
+
+def _budget_package(tmp_path, monkeypatch, budget):
+    from src.soda_curation.pipeline.acceptance_guidelines import check_acceptance
+
+    monkeypatch.setitem(check_acceptance.MAX_PDF_BYTES, "openai", budget)
+    structure = _legacy_package(
+        tmp_path, ["suppl_data/Appendix.pdf"], merged_bytes=_pdf_bytes(100)
+    )
+    (tmp_path / "suppl_data").mkdir()
+    (tmp_path / "suppl_data" / "Appendix.pdf").write_bytes(_pdf_bytes(100))
+    return structure
+
+
+def test_pdfs_under_budget_are_sent_unchanged(tmp_path, monkeypatch):
+    structure = _budget_package(tmp_path, monkeypatch, budget=1000)
+    compress = MagicMock()
+
+    _, result = _run_step(
+        structure, tmp_path, compress_to_bounded_pdf={"new": compress}
+    )
+
+    compress.assert_not_called()
+    assert result.acceptance_guidelines["pdf_shrunk"] is False
+
+
+def test_pdfs_over_budget_are_shrunk_within_their_share(tmp_path, monkeypatch):
+    structure = _budget_package(tmp_path, monkeypatch, budget=150)
+
+    complete, result = _run_step(
+        structure,
+        tmp_path,
+        compress_to_bounded_pdf={"side_effect": _fake_compress(50)},
+    )
+
+    content = complete.call_args.args[2][1]["content"]
+    assert content[2]["file"]["filename"] == "EMBOJ-2026-124389.pdf"
+    assert _decoded(content[2]) == _pdf_bytes(50)
+    assert content[4]["file"]["filename"] == "Appendix.pdf"
+    assert _decoded(content[4]) == _pdf_bytes(50)
+    assert result.acceptance_guidelines["pdf_shrunk"] is True
+    assert result.acceptance_guidelines["source_appendix"] == [
+        "suppl_data/Appendix.pdf"
+    ]
+
+
+def test_each_pdf_gets_a_budget_share_by_size(tmp_path, monkeypatch):
+    structure = _budget_package(tmp_path, monkeypatch, budget=150)
+    (tmp_path / "suppl_data" / "Appendix.pdf").write_bytes(_pdf_bytes(200))
+    compress = MagicMock(side_effect=_fake_compress(40))
+
+    _run_step(structure, tmp_path, compress_to_bounded_pdf={"new": compress})
+
+    shares = [call.args[1] for call in compress.call_args_list]
+    assert shares == [50, 100]
+    assert all(call.kwargs == {"verify": True} for call in compress.call_args_list)
+
+
+def test_appendix_pdf_is_dropped_when_shrinking_is_not_enough(tmp_path, monkeypatch):
+    structure = _budget_package(tmp_path, monkeypatch, budget=120)
+
+    complete, result = _run_step(
+        structure,
+        tmp_path,
+        compress_to_bounded_pdf={"side_effect": _fake_compress(90)},
+    )
+
+    content = complete.call_args.args[2][1]["content"]
+    assert len(content) == 3
+    assert _decoded(content[2]) == _pdf_bytes(100)
+    assert result.acceptance_guidelines["source_appendix"] == []
+    assert result.acceptance_guidelines["pdf_shrunk"] is False
+
+
+def test_a_pdf_that_cannot_be_shrunk_is_sent_as_is(tmp_path, monkeypatch):
+    from mmqc_utils.exceptions import PdfShrinkError
+
+    structure = _budget_package(tmp_path, monkeypatch, budget=120)
+
+    complete, result = _run_step(
+        structure,
+        tmp_path,
+        compress_to_bounded_pdf={"side_effect": PdfShrinkError("gs missing")},
+    )
+
+    assert len(complete.call_args.args[2][1]["content"]) == 3
+    assert result.acceptance_guidelines["source_appendix"] == []
+
+
+def test_merged_pdf_over_budget_after_shrinking_raises(tmp_path, monkeypatch):
+    structure = _budget_package(tmp_path, monkeypatch, budget=50)
+
+    with pytest.raises(ValueError, match="size limit"):
+        _run_step(
+            structure,
+            tmp_path,
+            compress_to_bounded_pdf={"side_effect": _fake_compress(90)},
+        )
+    assert structure.acceptance_guidelines == {}
