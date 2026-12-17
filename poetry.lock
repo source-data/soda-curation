@@ -2604,27 +2604,32 @@ files = [
 
 [[package]]
 name = "mmqc-utils"
-version = "0.3.6"
+version = "0.4.0"
 description = "Reusable conversion utilities for images, documents, text, and related data types."
 optional = false
 python-versions = ">=3.12"
 groups = ["main"]
 files = [
-    {file = "mmqc_utils-0.3.6-py3-none-any.whl", hash = "sha256:ce1ee6fd5c0eed8fa1d08494fe40d0c0ad573952cf7d41053184c8a8b7f839c3"},
-    {file = "mmqc_utils-0.3.6.tar.gz", hash = "sha256:4370a3cc569b9adc0ebb7740893e789bf1ea76b10a5866525ae4168044b7a28b"},
+    {file = "mmqc_utils-0.4.0-py3-none-any.whl", hash = "sha256:249b4b65d4d6a6c50bbc6670b19d0f66537ba20928270e47393caea564339e4d"},
+    {file = "mmqc_utils-0.4.0.tar.gz", hash = "sha256:3497e3bac0162ec3e2edc06ef9e20968b1f7427bb83c66cf8cce03a988453871"},
 ]
 
 [package.dependencies]
 beautifulsoup4 = ">=4.15.0"
 imagecodecs = ">=2026.6.6"
 numpy = ">=2.0"
+pikepdf = ">=10.0"
 pillow = ">=12.2.0"
+pymupdf = {version = ">=1.28,<2", optional = true, markers = "extra == \"pymupdf\""}
 pypandoc-binary = ">=1.17"
 pypdf = ">=6.10.2"
 pypdfium2 = ">=5.15.2"
 rapidfuzz = ">=3.14.3"
 tifffile = ">=2026.6.1"
 Wand = ">=0.6.13"
+
+[package.extras]
+pymupdf = ["pymupdf (>=1.28,<2)"]
 
 [[package]]
 name = "more-itertools"
@@ -3580,6 +3585,67 @@ files = [
 ptyprocess = ">=0.5"
 
 [[package]]
+name = "pikepdf"
+version = "10.18.4"
+description = "Read, write, repair, and transform PDFs in Python, powered by qpdf"
+optional = false
+python-versions = ">=3.11"
+groups = ["main"]
+files = [
+    {file = "pikepdf-10.18.4-cp311-cp311-macosx_15_0_arm64.whl", hash = "sha256:2ce7f8b941ae492e6230c72df92ee614362339a24f8a41c6a2b88fa0b65c2a9d"},
+    {file = "pikepdf-10.18.4-cp311-cp311-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:193acaaf7efb039be72221d7c819b273259f4fcb772df70d5c2786980f08051b"},
+    {file = "pikepdf-10.18.4-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:3fc751fc12a971b969fb372af51be1059b57b8ac06aab2b41aa1bc486a9f5d95"},
+    {file = "pikepdf-10.18.4-cp311-cp311-musllinux_1_2_aarch64.whl", hash = "sha256:c434836dbe6f120d663d408d116bca74aefb01425b8be60064fed33cb4401b87"},
+    {file = "pikepdf-10.18.4-cp311-cp311-musllinux_1_2_x86_64.whl", hash = "sha256:03b22430b02cd5dfe41bdd263a18975d92f0432ae7daed5208667f71b5cd4817"},
+    {file = "pikepdf-10.18.4-cp311-cp311-win_amd64.whl", hash = "sha256:614e89ed91ac1bd9aab161141cc09ebfa975b443b1521edaa78dd66716e4ef76"},
+    {file = "pikepdf-10.18.4-cp311-cp311-win_arm64.whl", hash = "sha256:5894e70a7f980903adf60de7076e038c96323242e0807043260af33a9dfd99c2"},
+    {file = "pikepdf-10.18.4-cp312-cp312-macosx_15_0_arm64.whl", hash = "sha256:bb61aa20731190dcde6565c80876cb2e2b33327bb402689cac9b3d305dec1fb7"},
+    {file = "pikepdf-10.18.4-cp312-cp312-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:6d7bcd1a6ccfd7483340d7c3a4b3502f0db57426ecbcaf0f64676d1aad523fd1"},
+    {file = "pikepdf-10.18.4-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:085e6ecbd3513f3bce04ee157c9fa510b4370c1029c53535b8bd796a33d17328"},
+    {file = "pikepdf-10.18.4-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:7a0992aae24bea740dec792f0c679b6706ca538891a738603effa802cff135da"},
+    {file = "pikepdf-10.18.4-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:ab9bc7e46e5b36fbb62ef667e541db3a0a08015ba2c54968178478437b6526ee"},
+    {file = "pikepdf-10.18.4-cp312-cp312-win_amd64.whl", hash = "sha256:ebb5f825f5eaf4f444771055921b83a715b8ce60ad4f62381819dda989ee656c"},
+    {file = "pikepdf-10.18.4-cp312-cp312-win_arm64.whl", hash = "sha256:f390f7bd6cf2eccf9e12367ac9c2d491fcc7e4143e9f2c8e898d8a4c419b29df"},
+    {file = "pikepdf-10.18.4-cp313-cp313-macosx_15_0_arm64.whl", hash = "sha256:a6b37e7fe09ecad17b774f87255c721411b3ca8931447d2f0f36396ca0356776"},
+    {file = "pikepdf-10.18.4-cp313-cp313-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:4737270ce463f40784f34dfa8bd00df12e03415196ac71d2ea6586ddeb0aa007"},
+    {file = "pikepdf-10.18.4-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:cb1612c60dd613134d045d081057dd55b63a911fa7ac406ee85c46617ea898f8"},
+    {file = "pikepdf-10.18.4-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:e72676a3ffa85b7d8ad3f85df5a9f75370a1cf6299b0d4309a96bff1b7af9826"},
+    {file = "pikepdf-10.18.4-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:1e81ae863a1176001e6d1ee672e89e425c337f9ea8b7eaf5c2411a656559a4e5"},
+    {file = "pikepdf-10.18.4-cp313-cp313-win_amd64.whl", hash = "sha256:7127d98849412d9bdde2c7c0243abce22562a2a8cb92af6bf92f14e4d9755db6"},
+    {file = "pikepdf-10.18.4-cp313-cp313-win_arm64.whl", hash = "sha256:10a391b783ee697ad2d3b40d8aefa648be5505e48a26c0a92c67ac94963a9b5a"},
+    {file = "pikepdf-10.18.4-cp314-abi3-macosx_15_0_arm64.whl", hash = "sha256:573ca5ddc05b927fe26be274b67bc636e33537ed4d6d7ce562b527ee399f55f3"},
+    {file = "pikepdf-10.18.4-cp314-abi3-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:b70787180a2105831cc8b811eadd28ca0a6f187530bc4c00475950ca60f4f0b7"},
+    {file = "pikepdf-10.18.4-cp314-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:8553188f4c3bd00c43a8cfd3c6fee2c11d6ee5371e0dec0f5ef8590756acbced"},
+    {file = "pikepdf-10.18.4-cp314-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:dc9e7571314051997a8fbc8eb4c98510da610dd8ed096ff209b7a6df933d709f"},
+    {file = "pikepdf-10.18.4-cp314-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:532b43685820d587ee5ec6565ab2b3f1bffa6950f8de014b344893bc421e93f4"},
+    {file = "pikepdf-10.18.4-cp314-abi3-win_amd64.whl", hash = "sha256:af1a558cf963e23deaf113af2cf995d3eccb31f7f09ffb15c7997ecfe4f8b8ba"},
+    {file = "pikepdf-10.18.4-cp314-abi3-win_arm64.whl", hash = "sha256:78191ce77264a9cca7bf03ce58ad6e1119fd285dff93d423c3e735284ec21b95"},
+    {file = "pikepdf-10.18.4-cp314-cp314t-macosx_15_0_arm64.whl", hash = "sha256:c6f266f57b88d9cae49e40236f8acb42604e9ba53b96a14070994fa7f14a263a"},
+    {file = "pikepdf-10.18.4-cp314-cp314t-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:2a2be8c3262d685e0f8100cbfc9f8f037d1972358a855b6885e5425cb2e457ad"},
+    {file = "pikepdf-10.18.4-cp314-cp314t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:f73c5f344bf15d2612e1784efe156a46268cce6cca24b9481545f44d7e8caa8f"},
+    {file = "pikepdf-10.18.4-cp314-cp314t-musllinux_1_2_aarch64.whl", hash = "sha256:ca9c47ab9ab274449dd75996913837f5566a2b2db406a5c941132205b2224887"},
+    {file = "pikepdf-10.18.4-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:da8cbc469c8917e332fe57942c8f1a985dd7b2095ae15169aaf166ed36b64294"},
+    {file = "pikepdf-10.18.4-cp314-cp314t-win_amd64.whl", hash = "sha256:d394a5135831f4678f9defec71dc4fb2030f39717e3e5f27e5e2852be2bdb018"},
+    {file = "pikepdf-10.18.4-cp314-cp314t-win_arm64.whl", hash = "sha256:3bb2fad8e05abf0f4b05e2a6a51bed0a0afe955ae35a264345e9209891ac2144"},
+    {file = "pikepdf-10.18.4-cp315-cp315t-macosx_15_0_arm64.whl", hash = "sha256:b4e541e3dcd1a0a2f50619a2429c2eabecfb3d3129ebbb6ac29d3b8fd6b686c3"},
+    {file = "pikepdf-10.18.4-cp315-cp315t-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:b67f011874a56f786521182c7149b13aac7208902f0a12bf1c1f97215008a02e"},
+    {file = "pikepdf-10.18.4-cp315-cp315t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:4052e7e81eef66f02d38c8d653118dce7d773580f2a1745194a2577127fbfe79"},
+    {file = "pikepdf-10.18.4-cp315-cp315t-musllinux_1_2_aarch64.whl", hash = "sha256:61c426091135cdf24298f1e2e93026ba58bc457419a3c78f3110008b310cd22b"},
+    {file = "pikepdf-10.18.4-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:8ca1c60e13b83f80d49eafa5211236d2acb5526d7e74531551f561dffe41d46c"},
+    {file = "pikepdf-10.18.4-cp315-cp315t-win_amd64.whl", hash = "sha256:8dafb836ada5996e88540617eaf042aa7cf923878981f05e6cf13d4773e80202"},
+    {file = "pikepdf-10.18.4-cp315-cp315t-win_arm64.whl", hash = "sha256:4803211aa23d1769ba3e955763277ddbeabc4a88abb3ca56200e146eaa9b9e08"},
+    {file = "pikepdf-10.18.4.tar.gz", hash = "sha256:897b3644dc7931f9575fb98489a5f1c225e23be4862d88db95b9f1fc252f985e"},
+]
+
+[package.dependencies]
+lxml = ">=4.8"
+packaging = "*"
+Pillow = ">=10.0.1"
+
+[package.extras]
+pdfa = ["fonttools (>=4.40)", "jsonschema (>=4.18)", "referencing"]
+
+[[package]]
 name = "pillow"
 version = "12.2.0"
 description = "Python Imaging Library (fork)"
@@ -4262,6 +4328,27 @@ files = [
 
 [package.extras]
 windows-terminal = ["colorama (>=0.4.6)"]
+
+[[package]]
+name = "pymupdf"
+version = "1.28.2"
+description = "A high performance Python library for data extraction, analysis, conversion & manipulation of PDF (and other) documents."
+optional = false
+python-versions = ">=3.10"
+groups = ["main"]
+files = [
+    {file = "pymupdf-1.28.2-cp310-abi3-macosx_10_15_x86_64.whl", hash = "sha256:5fc315b425ff1f7afdd1ea2f348205cb19b806767daae7ce4d64115799c2bae1"},
+    {file = "pymupdf-1.28.2-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:7113846b35dbf0a033f088e4f4fb543dabeb4b0b12c112966a1ca1ee2d5eacae"},
+    {file = "pymupdf-1.28.2-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:3050a233dde1211efe89ada74e2add6238436434159f46097a1423aad2842545"},
+    {file = "pymupdf-1.28.2-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:397d6715c1f0df7548a92d0afd8ce370fc48fa47aeefac16be2bc04a16a8227f"},
+    {file = "pymupdf-1.28.2-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:f89fb2d86d07d643a269f17a093105057e20c79c1d06c103b53600067b6d2b01"},
+    {file = "pymupdf-1.28.2-cp310-abi3-win32.whl", hash = "sha256:530ef543a3885b3b81cb72a854e7c5a625a9233201221132bb6c31698c6a2bdb"},
+    {file = "pymupdf-1.28.2-cp310-abi3-win_amd64.whl", hash = "sha256:ebd244918798502d7b4504c90410d1711a4d7675a32584ca30f1bab419ecbffe"},
+    {file = "pymupdf-1.28.2-cp310-abi3-win_arm64.whl", hash = "sha256:ffe91a24edc75c80da2a4b62f50fc0f54632d34fc8fe4cbc48e5c7ff07cf8fb4"},
+    {file = "pymupdf-1.28.2-cp313-abi3-pyemscripten_2025_0_wasm32.whl", hash = "sha256:2e1b574c0fd2cb238021033fd3c0f9c4388816638df064e4bfb56d9d81736dc8"},
+    {file = "pymupdf-1.28.2-cp314-cp314t-manylinux_2_28_x86_64.whl", hash = "sha256:fd481ed48bef56305c41fb7e05a055c03345c899c7b101dad086258b438f8168"},
+    {file = "pymupdf-1.28.2.tar.gz", hash = "sha256:5e0be7908a715aa20333caddd73f1d6f01e4cd0c26e869fa2dd0b7f344da2249"},
+]
 
 [[package]]
 name = "pypandoc-binary"
@@ -6229,4 +6316,4 @@ type = ["pytest-mypy"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "a67e2886a28c7057a7a571a933b4a1516e2b472af161ebd441575a1b41ad2f29"
+content-hash = "eb7f76cc815561327fbc15409f876f9506027aed9bc8dbaa46c5fd82eeeb1bcf"

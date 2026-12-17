@@ -11,7 +11,7 @@ from typing import Dict, List, Optional, Tuple
 
 import anthropic
 import openai
-from mmqc_utils import compress_to_bounded_pdf, document_to_html
+from mmqc_utils import document_to_html, shrink_pdf
 from mmqc_utils.exceptions import MMQCUtilsError
 
 from ..anthropic_utils import call_anthropic, validate_anthropic_model
@@ -163,9 +163,9 @@ def _fit_pdfs(pdfs: List[Path], budget: int) -> Optional[List[bytes]]:
     """Return the PDFs' bytes with a total of at most ``budget``, or ``None``.
 
     PDFs that fit together are returned unchanged. Otherwise each PDF is shrunk with
-    ``mmqc_utils.compress_to_bounded_pdf`` to a share of the budget proportional to
-    its size, using only rewrites that render like the original (``verify``). A PDF
-    that Ghostscript cannot rewrite is kept as it is.
+    ``mmqc_utils.shrink_pdf`` (default preset) to a share of the budget proportional
+    to its size. That function never returns a copy that fails its check against the
+    original, and returns the smallest faithful copy when the share cannot be met.
     """
     originals = [path.read_bytes() for path in pdfs]
     total = sum(len(data) for data in originals)
@@ -175,7 +175,7 @@ def _fit_pdfs(pdfs: List[Path], budget: int) -> Optional[List[bytes]]:
     for path, data in zip(pdfs, originals):
         try:
             share = budget * len(data) // total
-            fitted.append(compress_to_bounded_pdf(data, share, verify=True))
+            fitted.append(shrink_pdf(data, share).data)
         except MMQCUtilsError as exc:
             logger.warning("Could not shrink %s: %s", path.name, exc)
             fitted.append(data)
@@ -248,8 +248,8 @@ def check_acceptance_guidelines(
     packages give ``article.xml``, ``manifest.xml`` and the manifest's merged PDF.
     Files on ``zip_structure.appendix`` follow the merged PDF: a PDF as a file, other
     formats as HTML text, each with a label. When the PDFs together exceed the
-    provider's ``MAX_PDF_BYTES``, they are shrunk with Ghostscript
-    (``mmqc_utils.compress_to_bounded_pdf``); if that is not
+    provider's ``MAX_PDF_BYTES``, they are shrunk
+    (``mmqc_utils.shrink_pdf``); if that is not
     enough, appendix PDFs are dropped; if the merged PDF alone still does not fit,
     the step fails.
     Stores the Markdown report on ``zip_structure.acceptance_guidelines``

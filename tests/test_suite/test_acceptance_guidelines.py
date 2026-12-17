@@ -1,6 +1,7 @@
 """Tests for journal matching and the acceptance-guidelines pipeline step."""
 
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -451,13 +452,13 @@ def _pdf_bytes(size):
     return b"%PDF" + b"x" * (size - 4)
 
 
-def _fake_compress(size):
-    """Fake ``compress_to_bounded_pdf``: unchanged if it fits, else ``size`` bytes."""
+def _fake_shrink(size):
+    """Fake ``shrink_pdf``: unchanged if it fits, else ``size`` bytes."""
 
-    def compress(data, max_bytes, **kwargs):
-        return data if len(data) <= max_bytes else _pdf_bytes(size)
+    def shrink(data, max_bytes, **kwargs):
+        return SimpleNamespace(data=data if len(data) <= max_bytes else _pdf_bytes(size))
 
-    return compress
+    return shrink
 
 
 def _budget_package(tmp_path, monkeypatch, budget):
@@ -474,13 +475,11 @@ def _budget_package(tmp_path, monkeypatch, budget):
 
 def test_pdfs_under_budget_are_sent_unchanged(tmp_path, monkeypatch):
     structure = _budget_package(tmp_path, monkeypatch, budget=1000)
-    compress = MagicMock()
+    shrink = MagicMock()
 
-    _, result = _run_step(
-        structure, tmp_path, compress_to_bounded_pdf={"new": compress}
-    )
+    _, result = _run_step(structure, tmp_path, shrink_pdf={"new": shrink})
 
-    compress.assert_not_called()
+    shrink.assert_not_called()
     assert result.acceptance_guidelines["pdf_shrunk"] is False
 
 
@@ -490,7 +489,7 @@ def test_pdfs_over_budget_are_shrunk_within_their_share(tmp_path, monkeypatch):
     complete, result = _run_step(
         structure,
         tmp_path,
-        compress_to_bounded_pdf={"side_effect": _fake_compress(50)},
+        shrink_pdf={"side_effect": _fake_shrink(50)},
     )
 
     content = complete.call_args.args[2][1]["content"]
@@ -507,13 +506,13 @@ def test_pdfs_over_budget_are_shrunk_within_their_share(tmp_path, monkeypatch):
 def test_each_pdf_gets_a_budget_share_by_size(tmp_path, monkeypatch):
     structure = _budget_package(tmp_path, monkeypatch, budget=150)
     (tmp_path / "suppl_data" / "Appendix.pdf").write_bytes(_pdf_bytes(200))
-    compress = MagicMock(side_effect=_fake_compress(40))
+    shrink = MagicMock(side_effect=_fake_shrink(40))
 
-    _run_step(structure, tmp_path, compress_to_bounded_pdf={"new": compress})
+    _run_step(structure, tmp_path, shrink_pdf={"new": shrink})
 
-    shares = [call.args[1] for call in compress.call_args_list]
+    shares = [call.args[1] for call in shrink.call_args_list]
     assert shares == [50, 100]
-    assert all(call.kwargs == {"verify": True} for call in compress.call_args_list)
+    assert all(call.kwargs == {} for call in shrink.call_args_list)
 
 
 def test_appendix_pdf_is_dropped_when_shrinking_is_not_enough(tmp_path, monkeypatch):
@@ -522,7 +521,7 @@ def test_appendix_pdf_is_dropped_when_shrinking_is_not_enough(tmp_path, monkeypa
     complete, result = _run_step(
         structure,
         tmp_path,
-        compress_to_bounded_pdf={"side_effect": _fake_compress(90)},
+        shrink_pdf={"side_effect": _fake_shrink(90)},
     )
 
     content = complete.call_args.args[2][1]["content"]
@@ -540,7 +539,7 @@ def test_a_pdf_that_cannot_be_shrunk_is_sent_as_is(tmp_path, monkeypatch):
     complete, result = _run_step(
         structure,
         tmp_path,
-        compress_to_bounded_pdf={"side_effect": PdfShrinkError("gs missing")},
+        shrink_pdf={"side_effect": PdfShrinkError("gs missing")},
     )
 
     assert len(complete.call_args.args[2][1]["content"]) == 3
@@ -554,6 +553,6 @@ def test_merged_pdf_over_budget_after_shrinking_raises(tmp_path, monkeypatch):
         _run_step(
             structure,
             tmp_path,
-            compress_to_bounded_pdf={"side_effect": _fake_compress(90)},
+            shrink_pdf={"side_effect": _fake_shrink(90)},
         )
     assert structure.acceptance_guidelines == {}
